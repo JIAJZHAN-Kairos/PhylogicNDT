@@ -237,7 +237,7 @@
   },
   {
     "path": "workflow/check_core.py",
-    "sha256": "6f02060dafb1e3fe1b307cc1c58adb5fc7246cab5f06b2ce55d5865898f41d27"
+    "sha256": "e61155d446cc5f33787fca820de31187bc5f0a1d80730844b3add85843cd77b5"
   },
   {
     "path": "workflow/prepare_comparisons.py",
@@ -257,6 +257,6 @@
   },
   {
     "path": "workflow/verify_demo.py",
-    "sha256": "1b906bc8becca4f655f9d79908f2fbafe51bf1f0c858912dbeac9f22254965ff"
+    "sha256": "49ea2f7eb8c63a36e1bc144edf7e196e08c053696a314df6610331407f93352e"
   }
 ]
