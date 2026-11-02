@@ -4,11 +4,16 @@ The `sash-purple-sexaware` branch provides a DSL2 workflow: one isolated task
 per specimen runs SASH/PURPLE preparation, Cluster and Timing. A cohort task
 requires all expected specimens, validates comparison probabilities, and runs
 LeagueModel for explicitly assigned groups. Process errors terminate the run;
-failed samples are never silently dropped. Infrastructure exit codes can retry.
+failed samples are never silently dropped. Child-process exit codes are
+preserved; signals use the shell convention (SIGKILL = 137, SIGTERM = 143).
+Retryable failures use up to three attempts with 16, 32 and 64 GB of memory.
 
 Use a new output prefix for every independent analysis. Published files use
 `overwrite: false`; preserve the work directory to resume interrupted runs.
 Use immutable Git commits and container digests in production Launchpad versions.
+To reuse completed tasks, keep the original commit, image, inputs and work/cache
+directories when resuming. A legacy image that reports child failures as exit
+1 needs a bounded exit-1 retry override in its recovery configuration.
 The image contains public source and dependencies only; input manifests and
 patient files belong in private storage.
 
@@ -49,5 +54,5 @@ The deployment clips negative PURPLE allele CN estimates to zero at adaptation,
 per the cohort owner's input rule. Each affected segment's original and clipped
 values are retained in input provenance; QC reports the number clipped. Original
 PURPLE files are not edited. A segment with total CN zero contributes no valid
-mutation CCF. `provenance/nextflow_source_files_20261102_v021.json` identifies this
+mutation CCF. `provenance/nextflow_source_files_20261103_v022.json` identifies this
 version; older repair snapshots and validation receipts remain historical.

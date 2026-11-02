@@ -55,10 +55,18 @@ def run(args):
     (root/'run_metadata.json').write_text(json.dumps(meta, indent=2)+'\n')
 
 
-if __name__ == '__main__':
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ['meta','vcf','cn','purity','drivers','peaks']:
         parser.add_argument('--'+name, required=True)
     parser.add_argument('--iterations', type=int, required=True)
     parser.add_argument('--seed', type=int, required=True)
-    run(parser.parse_args())
+    try:
+        run(parser.parse_args())
+    except subprocess.CalledProcessError as error:
+        code = error.returncode
+        raise SystemExit(128 - code if code < 0 else code) from error
+
+
+if __name__ == '__main__':
+    main()
