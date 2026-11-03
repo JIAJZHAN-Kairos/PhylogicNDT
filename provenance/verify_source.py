@@ -6,7 +6,7 @@ from pathlib import Path
 
 
 def check(root):
-    manifest=Path(__file__).resolve().parent/'nextflow_source_files_20261103_v022.json'
+    manifest=Path(__file__).resolve().parent/'nextflow_source_files_20261103_v023.json'
     records=json.loads(manifest.read_text())
     failures=[]
     for r in records:

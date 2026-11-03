@@ -7,6 +7,8 @@ LeagueModel for explicitly assigned groups. Process errors terminate the run;
 failed samples are never silently dropped. Child-process exit codes are
 preserved; signals use the shell convention (SIGKILL = 137, SIGTERM = 143).
 Retryable failures use up to three attempts with 16, 32 and 64 GB of memory.
+AWS host loss without an exit code is reported by Nextflow as
+`Integer.MAX_VALUE` and also retries within that limit.
 
 Use a new output prefix for every independent analysis. Published files use
 `overwrite: false`; preserve the work directory to resume interrupted runs.
@@ -54,5 +56,5 @@ The deployment clips negative PURPLE allele CN estimates to zero at adaptation,
 per the cohort owner's input rule. Each affected segment's original and clipped
 values are retained in input provenance; QC reports the number clipped. Original
 PURPLE files are not edited. A segment with total CN zero contributes no valid
-mutation CCF. `provenance/nextflow_source_files_20261103_v022.json` identifies this
+mutation CCF. `provenance/nextflow_source_files_20261103_v023.json` identifies this
 version; older repair snapshots and validation receipts remain historical.
