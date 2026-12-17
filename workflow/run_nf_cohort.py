@@ -29,14 +29,14 @@ def run(args):
             groups.setdefault(group, []).append(sample)
     all_samples = out/'all_samples.txt'
     all_samples.write_text(''.join(s+'\n' for s in ids))
-    aggregate(all_samples, results, out/'all.comparisons.tsv')
+    aggregate(all_samples, results, out/'all.comparisons.tsv', args.allow_empty_comparisons)
     for group, samples in sorted(groups.items()):
         folder = (out/group).resolve()
         folder.mkdir()
         sample_list = folder/'samples.txt'
         sample_list.write_text(''.join(s+'\n' for s in samples))
         comparisons = folder/'comparisons.tsv'
-        aggregate(sample_list, results, comparisons)
+        aggregate(sample_list, results, comparisons, args.allow_empty_comparisons)
         with (folder/'league.log').open('w') as log:
             subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1]/'PhylogicNDT.py'),
                 'LeagueModel','--cohort',group,'--comparison_fn',str(comparisons),
@@ -45,7 +45,9 @@ def run(args):
                 '--perm_chunk_size','10','--percent_subset','0.8',
                 '--min_event_prevalence','0.05','--seed',str(args.seed)],
                 cwd=folder, stdout=log, stderr=subprocess.STDOUT, check=True)
+    no_pairs = json.loads((out/'all.comparisons.audit.json').read_text())['samples_without_comparisons']
     (out/'cohort_validation.json').write_text(json.dumps(dict(completed_samples=len(ids),
+        samples_without_comparisons=dict(zip(no_pairs, [next(r['league_group'] for r in records if r['sample_id']==x) for x in no_pairs])),
         groups={k:len(v) for k,v in groups.items()},
         excluded_from_league=sum(r['league_group']=='EXCLUDED' for r in records)), indent=2)+'\n')
 
@@ -54,4 +56,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ['expected','perms','seasons','jobs','seed']:
         parser.add_argument('--'+name, type=int, required=True)
+    parser.add_argument('--allow_empty_comparisons', action='store_true',
+                        help='keep specimens with <2 timeable events in the denominator without pairs; listed in cohort_validation.json')
     run(parser.parse_args())

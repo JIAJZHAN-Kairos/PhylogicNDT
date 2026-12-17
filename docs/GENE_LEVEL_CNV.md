@@ -25,3 +25,13 @@ Timing-only reuse: manifest columns `cluster_ccf_path` and `mut_ccf_path` (both 
 copy the Cluster posterior of an earlier run and skip Cluster. Arm-level comparisons then
 reproduce the earlier run to 4e-16. The patched Python files in `overlay/` are laid over the pinned
 image at run time (no new image needed).
+
+## Cohort-only relaunch and specimens without pairs
+
+* `--cohort_from <prefix>` (pipeline param) skips the per-specimen stage and runs `COHORT_LEAGUE` on the finished
+  `*.run` folders under `<prefix>` (normally `<outdir>/samples`). Use it when only the cohort step failed;
+  per-specimen results are not recomputed.
+* A specimen with fewer than two timeable events has a header-only `*.comp.tsv` (no pairs). The default is still to
+  refuse such a cohort. `--allow_empty_comparisons` (pipeline param `allow_empty_comparisons`) keeps the specimen in the
+  group denominator (`--final_sample_list`) without pairs and lists it in `cohort_validation.json`
+  (`samples_without_comparisons`) and in each `*.audit.json`.

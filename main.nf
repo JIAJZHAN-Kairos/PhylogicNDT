@@ -36,36 +36,44 @@ process COHORT_LEAGUE {
     output:
     path 'cohort'
     script:
+    def empty = params.allow_empty_comparisons ? '--allow_empty_comparisons' : ''
     """
     cp -r /opt/phylogic ./phylogic_src
     cp -r '${overlay}'/. ./phylogic_src/
     python ./phylogic_src/workflow/run_nf_cohort.py \
       --expected ${params.expected_samples} --perms ${params.league_permutations} \
-      --seasons ${params.league_seasons} --jobs ${task.cpus} --seed ${params.seed}
+      --seasons ${params.league_seasons} --jobs ${task.cpus} --seed ${params.seed} ${empty}
     """
 }
 
 workflow {
-    if (!params.input || !params.outdir || !params.container || !params.driver_genes || !params.cn_peaks)
-        error 'Require input, outdir, container, driver_genes and cn_peaks'
-    rows = Channel.fromPath(params.input, checkIfExists: true).splitCsv(header: true).collect().map { items ->
-        if (!items || items.size() != params.expected_samples as int)
-            error "Expected ${params.expected_samples} samples; observed ${items.size()}"
-        def ids = items.collect { it.sample_id }
-        if (ids.unique(false).size() != items.size()) error 'Duplicate specimen IDs'
-        items.each { r ->
-            if (!(r.sample_id ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/)) error 'Unsafe specimen ID'
-            ['vcf_path','cn_path','purity_path'].each { k -> if (!r[k]) error "Missing ${k}" }
-            if (!(r.league_group ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/)) error 'Require explicit league_group; use EXCLUDED to omit from LeagueModel'
-        }
-        items
-    }.flatMap { it }.map { r ->
-        // distinct placeholder names: two inputs with one staged name collide
-        tuple(r, file(r.vcf_path, checkIfExists:true), file(r.cn_path, checkIfExists:true), file(r.purity_path, checkIfExists:true),
-              r.cluster_ccf_path ? file(r.cluster_ccf_path, checkIfExists:true) : file("${projectDir}/assets/NO_CLUSTER_CCF", checkIfExists:true),
-              r.mut_ccf_path ? file(r.mut_ccf_path, checkIfExists:true) : file("${projectDir}/assets/NO_MUT_CCF", checkIfExists:true))
-    }
+    if (!params.outdir || !params.container)
+        error 'Require outdir and container'
     overlay = file("${projectDir}/overlay", checkIfExists:true)
-    PHYLOGIC_SAMPLE(rows, file(params.driver_genes, checkIfExists:true), file(params.cn_peaks, checkIfExists:true), overlay)
-    COHORT_LEAGUE(PHYLOGIC_SAMPLE.out.collect(), overlay)
+    if (params.cohort_from) {
+        // Cohort-only: reuse finished *.run sample folders (published under <outdir>/samples) and run LeagueModel
+        COHORT_LEAGUE(Channel.fromPath("${params.cohort_from}/*.run", type: 'dir', checkIfExists: true).collect(), overlay)
+    } else {
+        if (!params.input || !params.driver_genes || !params.cn_peaks)
+            error 'Require input, driver_genes and cn_peaks'
+        rows = Channel.fromPath(params.input, checkIfExists: true).splitCsv(header: true).collect().map { items ->
+            if (!items || items.size() != params.expected_samples as int)
+                error "Expected ${params.expected_samples} samples; observed ${items.size()}"
+            def ids = items.collect { it.sample_id }
+            if (ids.unique(false).size() != items.size()) error 'Duplicate specimen IDs'
+            items.each { r ->
+                if (!(r.sample_id ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/)) error 'Unsafe specimen ID'
+                ['vcf_path','cn_path','purity_path'].each { k -> if (!r[k]) error "Missing ${k}" }
+                if (!(r.league_group ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/)) error 'Require explicit league_group; use EXCLUDED to omit from LeagueModel'
+            }
+            items
+        }.flatMap { it }.map { r ->
+            // distinct placeholder names: two inputs with one staged name collide
+            tuple(r, file(r.vcf_path, checkIfExists:true), file(r.cn_path, checkIfExists:true), file(r.purity_path, checkIfExists:true),
+                  r.cluster_ccf_path ? file(r.cluster_ccf_path, checkIfExists:true) : file("${projectDir}/assets/NO_CLUSTER_CCF", checkIfExists:true),
+                  r.mut_ccf_path ? file(r.mut_ccf_path, checkIfExists:true) : file("${projectDir}/assets/NO_MUT_CCF", checkIfExists:true))
+        }
+        PHYLOGIC_SAMPLE(rows, file(params.driver_genes, checkIfExists:true), file(params.cn_peaks, checkIfExists:true), overlay)
+        COHORT_LEAGUE(PHYLOGIC_SAMPLE.out.collect(), overlay)
+    }
 }

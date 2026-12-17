@@ -10,7 +10,7 @@ FIELDS = ['sample','event1','event2','p_event1_win','p_event2_win','unknown']
 LEGACY = ['samp','eve1','eve2','p1->2','p2->1','unknown']
 
 
-def aggregate(samples_path, results_root, output):
+def aggregate(samples_path, results_root, output, allow_empty=False):
     samples = samples_path.read_text().split()
     if not samples or len(samples) != len(set(samples)):
         raise ValueError('Require a nonempty unique explicit sample list')
@@ -45,15 +45,16 @@ def aggregate(samples_path, results_root, output):
                     writer.writerow(r)
                     count += 1
                     informative += p[0]+p[1] > 1e-12
-            if count == 0:
+            if count == 0 and not allow_empty:
                 raise ValueError('Header-only comparison file: '+str(source))
             records.append(dict(sample=sample,comparison_rows=count,informative_rows=informative,
                                 sha256=hashlib.sha256(source.read_bytes()).hexdigest()))
-    report=dict(samples=len(samples), sample_list_sha256=hashlib.sha256(samples_path.read_bytes()).hexdigest(),
+    empty=[r['sample'] for r in records if r['comparison_rows']==0]
+    report=dict(samples=len(samples), samples_without_comparisons=empty, sample_list_sha256=hashlib.sha256(samples_path.read_bytes()).hexdigest(),
                 output_sha256=hashlib.sha256(output.read_bytes()).hexdigest(), inputs=records,
                 note='Unknown comparisons retained for presence; they do not provide ordering evidence.')
     output.with_suffix('.audit.json').write_text(json.dumps(report,indent=2)+'\n')
-    print(json.dumps(dict(samples=len(samples),rows=sum(r['comparison_rows'] for r in records))))
+    print(json.dumps(dict(samples=len(samples),rows=sum(r['comparison_rows'] for r in records),without_comparisons=len(empty))))
 
 
 if __name__ == '__main__':
@@ -61,5 +62,7 @@ if __name__ == '__main__':
     parser.add_argument('--samples',type=Path,required=True)
     parser.add_argument('--results-root',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--allow-empty',action='store_true',
+                        help='keep specimens with fewer than two timeable events (no pairs); they are listed in the audit')
     args=parser.parse_args()
-    aggregate(args.samples,args.results_root,args.output)
+    aggregate(args.samples,args.results_root,args.output,args.allow_empty)

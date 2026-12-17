@@ -163,5 +163,12 @@ class Comparisons(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'Header-only'):
             aggregate(self.samples,self.root,self.output)
 
+    def test_header_only_allowed_when_flagged_and_listed(self):
+        self.file.write_text('\t'.join(FIELDS)+'\n')
+        aggregate(self.samples,self.root,self.output,allow_empty=True)
+        report=json.loads(self.output.with_suffix('.audit.json').read_text())
+        self.assertEqual(report['samples_without_comparisons'],[self.file.name.split('.')[0]])
+        self.assertEqual(report['inputs'][0]['comparison_rows'],0)
+
 
 if __name__=='__main__':unittest.main()
