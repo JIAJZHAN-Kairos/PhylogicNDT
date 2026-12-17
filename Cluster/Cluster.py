@@ -96,7 +96,10 @@ def run_tool(args):
     else:
         patient_data.get_arm_level_cn_events()
         if args.gistic_fn:
-            patient_data.add_focal_cn_events(focal_regions=args.gistic_fn)
+            patient_data.add_focal_cn_events(focal_regions=args.gistic_fn,
+                                             gene_level=getattr(args, 'focal_gene_level', False),
+                                             padding=(getattr(args, 'focal_padding', None) if getattr(args, 'focal_padding', None) is not None
+                                                      else (0 if getattr(args, 'focal_gene_level', False) else 100000)))
     patient_data.preprocess_samples()
 
     # TODO: how 1D (one sample) is handeled

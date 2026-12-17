@@ -4,17 +4,23 @@ process PHYLOGIC_SAMPLE {
     tag "$meta.sample_id"
     publishDir "${params.outdir}/samples", mode: 'copy', overwrite: false
     input:
-    tuple val(meta), path(vcf), path(cn), path(purity)
+    tuple val(meta), path(vcf), path(cn), path(purity), path(cluster_ccf), path(mut_ccf)
     path drivers
     path peaks
+    path overlay
     output:
     path '*.run'
     script:
     def encoded = groovy.json.JsonOutput.toJson(meta).bytes.encodeBase64().toString()
+    def gene = params.focal_gene_level ? '--focal_gene_level' : ''
     """
-    python /opt/phylogic/workflow/run_nf_sample.py --meta '${encoded}' \
+    # Patched source files (gene-level focal CN events, Timing-only reuse) are laid over the pinned image.
+    cp -r /opt/phylogic ./phylogic_src
+    cp -r '${overlay}'/. ./phylogic_src/
+    python ./phylogic_src/workflow/run_nf_sample.py --meta '${encoded}' \
       --vcf '${vcf}' --cn '${cn}' --purity '${purity}' \
-      --drivers '${drivers}' --peaks '${peaks}' \
+      --drivers '${drivers}' --peaks '${peaks}' ${gene} \
+      --reuse_cluster_ccf '${cluster_ccf}' --reuse_mut_ccf '${mut_ccf}' \
       --iterations ${params.cluster_iterations} --seed ${params.seed}
     """
 }
@@ -26,11 +32,14 @@ process COHORT_LEAGUE {
     time '24h'
     input:
     path runs
+    path overlay
     output:
     path 'cohort'
     script:
     """
-    python /opt/phylogic/workflow/run_nf_cohort.py \
+    cp -r /opt/phylogic ./phylogic_src
+    cp -r '${overlay}'/. ./phylogic_src/
+    python ./phylogic_src/workflow/run_nf_cohort.py \
       --expected ${params.expected_samples} --perms ${params.league_permutations} \
       --seasons ${params.league_seasons} --jobs ${task.cpus} --seed ${params.seed}
     """
@@ -50,7 +59,13 @@ workflow {
             if (!(r.league_group ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/)) error 'Require explicit league_group; use EXCLUDED to omit from LeagueModel'
         }
         items
-    }.flatMap { it }.map { r -> tuple(r, file(r.vcf_path, checkIfExists:true), file(r.cn_path, checkIfExists:true), file(r.purity_path, checkIfExists:true)) }
-    PHYLOGIC_SAMPLE(rows, file(params.driver_genes, checkIfExists:true), file(params.cn_peaks, checkIfExists:true))
-    COHORT_LEAGUE(PHYLOGIC_SAMPLE.out.collect())
+    }.flatMap { it }.map { r ->
+        def none = file("${projectDir}/assets/NO_FILE", checkIfExists:true)
+        tuple(r, file(r.vcf_path, checkIfExists:true), file(r.cn_path, checkIfExists:true), file(r.purity_path, checkIfExists:true),
+              r.cluster_ccf_path ? file(r.cluster_ccf_path, checkIfExists:true) : none,
+              r.mut_ccf_path ? file(r.mut_ccf_path, checkIfExists:true) : none)
+    }
+    overlay = file("${projectDir}/overlay", checkIfExists:true)
+    PHYLOGIC_SAMPLE(rows, file(params.driver_genes, checkIfExists:true), file(params.cn_peaks, checkIfExists:true), overlay)
+    COHORT_LEAGUE(PHYLOGIC_SAMPLE.out.collect(), overlay)
 }

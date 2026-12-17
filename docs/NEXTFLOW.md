@@ -58,3 +58,5 @@ values are retained in input provenance; QC reports the number clipped. Original
 PURPLE files are not edited. A segment with total CN zero contributes no valid
 mutation CCF. `provenance/nextflow_source_files_20261103_v023.json` identifies this
 version; older repair snapshots and validation receipts remain historical.
+
+Gene-level focal events and Timing-only reuse: see [GENE_LEVEL_CNV.md](GENE_LEVEL_CNV.md).

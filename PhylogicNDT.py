@@ -137,6 +137,20 @@ def build_parser():
                             dest='gistic_fn',
                             default=None,
                             help='interval file with focal amp and del regions specified')
+    base_parser.add_argument('--focal_gene_level',
+                            action='store_true',
+                            dest='focal_gene_level',
+                            default=False,
+                            help='treat each --cn_peaks row as one named driver gene (column 6 = label): no merging of '
+                                 'overlapping rows, CN state read from the gene body (padding 0), event named by the '
+                                 'label, and clonal SNVs of the whole constant-CN segment carrying the gene used as '
+                                 'timing evidence')
+    base_parser.add_argument('--focal_padding',
+                            type=int,
+                            dest='focal_padding',
+                            default=None,
+                            help='bp padding around each focal window when reading CN state '
+                                 '(default 100000, or 0 with --focal_gene_level)')
 
     # different Tools of the PhylogicNDT Package
     subparsers = parser.add_subparsers(title="tool", description="Choose a tool to run", dest="tool", help='Try the Cluster tool')

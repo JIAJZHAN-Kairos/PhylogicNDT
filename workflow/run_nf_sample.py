@@ -39,10 +39,24 @@ def run(args):
     common = ['-i', sample, '--genome_build', 'hg38', '--seed', str(args.seed),
               '--driver_genes_file', str(Path(args.drivers).resolve()),
               '--cn_peaks', str(Path(args.peaks).resolve())]
-    for stage, extra in [
+    if args.focal_gene_level:
+        common.append('--focal_gene_level')
+    reuse = {name: Path(getattr(args, 'reuse_'+name)).resolve() for name in ('cluster_ccf', 'mut_ccf')
+             if getattr(args, 'reuse_'+name) and Path(getattr(args, 'reuse_'+name)).name != 'NO_FILE'}
+    if reuse and set(reuse) != {'cluster_ccf', 'mut_ccf'}:
+        raise ValueError('Reuse needs both --reuse_cluster_ccf and --reuse_mut_ccf')
+    stages = [
         ('Cluster', ['--maf_input_type','calc_ccf','--seg_input_type','alleliccapseg',
                      '--use_indels','--n_iter',str(args.iterations)]),
-        ('Timing', ['--comparison_method','original'])]:
+        ('Timing', ['--comparison_method','original'])]
+    if reuse:
+        # Timing-only: keep the validated Cluster posterior of an earlier run unchanged.
+        for name, suffix in (('cluster_ccf', 'cluster_ccfs.txt'), ('mut_ccf', 'mut_ccfs.txt')):
+            target = output/(sample+'.'+suffix)
+            target.write_bytes(reuse[name].read_bytes())
+            meta.setdefault('reused_cluster_sha256', {})[suffix] = hashlib.sha256(target.read_bytes()).hexdigest()
+        stages = stages[1:]
+    for stage, extra in stages:
         sif = root/'input'/(stage.lower()+'_sif')/(sample+'.sif')
         with (output/(stage.lower()+'.log')).open('w') as log:
             subprocess.run([sys.executable, str(CORE/'PhylogicNDT.py'), stage,
@@ -59,6 +73,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ['meta','vcf','cn','purity','drivers','peaks']:
         parser.add_argument('--'+name, required=True)
+    parser.add_argument('--focal_gene_level', action='store_true')
+    parser.add_argument('--reuse_cluster_ccf', default='')
+    parser.add_argument('--reuse_mut_ccf', default='')
     parser.add_argument('--iterations', type=int, required=True)
     parser.add_argument('--seed', type=int, required=True)
     try:

@@ -247,7 +247,7 @@ class CopyNumberEvent():
 
     def __init__(self, chrN, cn_category, start=0, end=0, arm=None, ccf_1d=None, ccf_hat=None, ccf_high=None, ccf_low=None,
                  std=None, from_sample=None, seg_tree=None, clust_ccf=None, local_cn=np.nan, a1=True,
-                dupe=False):
+                dupe=False, label=None):
 
         # try:
         # Link to sample object.
@@ -281,6 +281,7 @@ class CopyNumberEvent():
         self._ccf_grid = np.linspace(0.0, 1.0, len(self.ccf_1d), dtype=float)
 
         self.type = 'CNV'
+        self.label = label
 
         # self._var_str = ':'.join(map(str, (cn_category, chrN, start.band, end.band, 'a1' if a1 else 'a2')))
         # self.event_name = cn_category + str(chrN) + start.band + '-' + end.band[1:] if start != end else mut_category + str(chrN) + start.band
@@ -291,7 +292,10 @@ class CopyNumberEvent():
             gl = cn_category.split('_')[1]  # 'gain', 'loss', or 'homdel'
             # Use coordinate-based naming to avoid key collisions when multiple
             # focal intervals map to the same cytoband(s).
-            if isinstance(start, (int, np.integer)) and isinstance(end, (int, np.integer)):
+            if label:
+                # gene-level driver rows are named by their label (e.g. 'gain_MYC')
+                self.event_name = f"{gl}_{label}"
+            elif isinstance(start, (int, np.integer)) and isinstance(end, (int, np.integer)):
                 self.event_name = f"{gl}_{chrN}:{start}-{end}"
             else:
                 # Legacy fallback for Cytoband objects

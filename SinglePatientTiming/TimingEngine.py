@@ -286,6 +286,8 @@ class TimingEngine(object):
                 return None
             return (a1c, a2c)
 
+        _segment_bounds = {}
+
         def _best_segment_pair(ts, chrom, start_bp, end_bp, category):
             """
             Pick the best overlapping segment for the focal window in one sample,
@@ -312,6 +314,7 @@ class TimingEngine(object):
                 best = min(ov, key=lambda iv: (_totcn(iv), -_ovlen(iv)))
 
             seg = best.data[1]
+            _segment_bounds['last'] = (int(best.begin), int(best.end))
             return _coerce_pair(seg['cn_a1'], seg['cn_a2'])
 
         def _interval_muts_matching_state(ts, chrom, start_bp, end_bp, state):
@@ -346,18 +349,22 @@ class TimingEngine(object):
                     continue
 
                 start_bp, end_bp = bounds
-                key = (str(cn.chrN), start_bp, end_bp, cn.arm, bool(cn.a1), cn.cn_category)
+                label = getattr(cn, 'label', None)
+                key = (str(cn.chrN), start_bp, end_bp, cn.arm, bool(cn.a1), cn.cn_category, label)
                 rec = groups.setdefault(
                     key,
                     {
                         'ccf': np.zeros(n_samples, dtype=float),
                         'pairs': [None] * n_samples,
                         'caller_allelic_cn': [None] * n_samples,
+                        'segment': [None] * n_samples,
                     }
                 )
                 rec['ccf'][si] = float(getattr(cn, 'ccf_hat', 0.0))
                 rec['caller_allelic_cn'][si] = float(cn.local_cn_a1 if cn.a1 else cn.local_cn_a2)
+                _segment_bounds.pop('last', None)
                 rec['pairs'][si] = _best_segment_pair(ts, cn.chrN, start_bp, end_bp, cn.cn_category)
+                rec['segment'][si] = _segment_bounds.get('last')
 
         if not groups:
             return
@@ -368,7 +375,7 @@ class TimingEngine(object):
         # ------------------------------------------------------------------
         # build one TimingCNEvent per grouped focal event
         # ------------------------------------------------------------------
-        for (chrom, start_bp, end_bp, arm, is_a1, category), rec in groups.items():
+        for (chrom, start_bp, end_bp, arm, is_a1, category, label), rec in groups.items():
 
             # carrier samples = samples where the focal event exists and a CN state is resolvable
             carrier_idx = [
@@ -392,8 +399,14 @@ class TimingEngine(object):
             per_sample_local = {}
             for si in matched_carrier_idx:
                 ts = self.sample_list[si]
+                ev_start, ev_end = start_bp, end_bp
+                if label and rec['segment'][si] is not None:
+                    # Gene-level driver row: a gene body holds too few SNVs to time on its own, so the
+                    # clonal SNVs of the whole constant-CN segment carrying the gene are the evidence
+                    # (the gene is gained/lost together with that segment).
+                    ev_start, ev_end = rec['segment'][si]
                 per_sample_local[si] = _interval_muts_matching_state(
-                    ts, chrom, start_bp, end_bp, consensus_state
+                    ts, chrom, ev_start, ev_end, consensus_state
                 )
 
             shared_varstr = None
@@ -492,6 +505,9 @@ class TimingEngine(object):
 
             eve.start = int(start_bp)
             eve.end = int(end_bp)
+            eve.label = label
+            if label:
+                eve.evidence_segment = rec['segment'][matched_carrier_idx[0]]
             eve.band_range_str = _band_range_str(chrom, int(start_bp), int(end_bp))
             eve.supporting_muts = supporting_muts
 
@@ -1147,6 +1163,8 @@ class TimingCNEvent(object):
         self.start = start
         self.end = end
         self.band_range_str = band_range_str
+        self.label = None
+        self.evidence_segment = None
 
         self.timing_status = timing_status
         self.timing_source = timing_source
@@ -1189,6 +1207,9 @@ class TimingCNEvent(object):
         if self.Type.startswith('Arm_'):
             return self.Type[4:] + '_' + self.chrN + self.arm
         if self.Type.startswith('Focal_'):
+            # Gene-level driver rows are named by their label (e.g. 'Focal_gain_MYC').
+            if getattr(self, 'label', None):
+                return f'{self.Type}_{self.label}'
             # Use coordinate-based naming to avoid key collisions when multiple
             # focal intervals map to the same cytoband(s).
             if self.start is not None and self.end is not None:

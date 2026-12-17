@@ -562,7 +562,7 @@ class Patient:
                     self._add_cn_event_to_samples(chrom, min(bands), max(bands), arm, cns, mut_category, ccf_hat, ccf_high, ccf_low, a1, dupe=not a1)
         self.concordant_cn_tree = c_trees
 
-    def add_focal_cn_events(self, focal_regions, qval_max=None, focal_max_arm_frac=0.3, min_bp_overlap=1000, padding=100000, require_directional_consistency=False, split_across_centromere=True):
+    def add_focal_cn_events(self, focal_regions, qval_max=None, focal_max_arm_frac=0.3, min_bp_overlap=1000, padding=100000, require_directional_consistency=False, split_across_centromere=True, gene_level=False):
         """
         Add focal CNV events (e.g., from GISTIC2 peaks) as CopyNumberEvents.
 
@@ -579,6 +579,8 @@ class Patient:
             require_directional_consistency: if True, for each sample+allele, if overlapping segments
                 include both gains and losses (relative to CN=1), treat that sample/allele as neutral for this focal.
             split_across_centromere: if True, split windows crossing the centromere into p and q parts; otherwise skip.
+            gene_level: if True every row is one named driver gene. Rows are never merged, the BED name column
+                becomes the event label (event_name 'gain_<gene>'), and a row without a name is an error.
         """
 
         # --- helpers ---
@@ -720,7 +722,14 @@ class Patient:
             if not regs:
                 continue
 
-            regs = _merge_by_type(regs)
+            if gene_level:
+                for r in regs:
+                    if not r.get('name'):
+                        raise ValueError('--focal_gene_level requires a name (column 6) on every row: %s' % (r,))
+                    if r.get('type') not in ('AMP', 'DEL'):
+                        raise ValueError('--focal_gene_level requires type AMP or DEL on every row: %s' % (r,))
+            else:
+                regs = _merge_by_type(regs)
 
             arm_len = {'p': centromere, 'q': csize - centromere}
 
@@ -783,7 +792,8 @@ class Patient:
                         self._add_cn_event_to_samples(chrom=chrom, start=s0, end=e0, arm=arm_lbl,
                                                      cns=homdel_cns, cn_category='Focal_homdel',
                                                      ccf_hat=homdel_hat, ccf_high=homdel_hi, ccf_low=homdel_lo,
-                                                     a1=True, dupe=False)
+                                                     a1=True, dupe=False,
+                                                     label=R.get('name') if gene_level else None)
                         # Note: do NOT `continue` here — also let the per-allele
                         # loss/gain emission below run for non-carrier samples.
                         # The Focal_homdel and Focal_loss events are independent.
@@ -814,7 +824,8 @@ class Patient:
                             is_gain = "gain" in cn_category
                             is_loss = not is_gain
                             dupe = is_gain and a2 or is_loss and a1
-                            self._add_cn_event_to_samples(chrom=chrom, start=s0, end=e0, arm=arm_lbl, cns=cn_vec, cn_category=cn_category, ccf_hat=hat, ccf_high=hi, ccf_low=lo, a1=a1, dupe=dupe)
+                            self._add_cn_event_to_samples(chrom=chrom, start=s0, end=e0, arm=arm_lbl, cns=cn_vec, cn_category=cn_category, ccf_hat=hat, ccf_high=hi, ccf_low=lo, a1=a1, dupe=dupe,
+                                                          label=R.get('name') if gene_level else None)
 
     def get_arm_level_cn_events(self):
         n_samples = len(self.sample_list)
@@ -946,7 +957,7 @@ class Patient:
                             continue
                         self._add_cn_event_to_samples(chrom, min(clique_bands), max(clique_bands), clique_arm, local_cn, cn_category, clique_ccf_hat, clique_ccf_high, clique_ccf_low, a1=clique_allele == "a1")
 
-    def _add_cn_event_to_samples(self, chrom, start, end, arm, cns, cn_category, ccf_hat, ccf_high, ccf_low, a1=True, dupe=False):
+    def _add_cn_event_to_samples(self, chrom, start, end, arm, cns, cn_category, ccf_hat, ccf_high, ccf_low, a1=True, dupe=False, label=None):
         """
         Adds CN event to sample in low_coverage_mutations attr and mut hashtable
 
@@ -958,7 +969,7 @@ class Patient:
             ccf_high_i = ccf_high[i] if local_cn != base else 0.
             ccf_low_i = ccf_low[i] if local_cn != base else 0.
             cn = CopyNumberEvent(chrom, cn_category, start=start, end=end, ccf_hat=ccf_hat_i, ccf_high=ccf_high_i, ccf_low=ccf_low_i,
-                                 local_cn=local_cn, from_sample=sample, arm=arm, a1=a1, dupe=dupe)
+                                 local_cn=local_cn, from_sample=sample, arm=arm, a1=a1, dupe=dupe, label=label)
             sample.low_coverage_mutations.update({cn.var_str: cn})
             sample.add_muts_to_hashtable(cn)
 
