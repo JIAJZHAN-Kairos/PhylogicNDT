@@ -60,10 +60,10 @@ workflow {
         }
         items
     }.flatMap { it }.map { r ->
-        def none = file("${projectDir}/assets/NO_FILE", checkIfExists:true)
+        // distinct placeholder names: two inputs with one staged name collide
         tuple(r, file(r.vcf_path, checkIfExists:true), file(r.cn_path, checkIfExists:true), file(r.purity_path, checkIfExists:true),
-              r.cluster_ccf_path ? file(r.cluster_ccf_path, checkIfExists:true) : none,
-              r.mut_ccf_path ? file(r.mut_ccf_path, checkIfExists:true) : none)
+              r.cluster_ccf_path ? file(r.cluster_ccf_path, checkIfExists:true) : file("${projectDir}/assets/NO_CLUSTER_CCF", checkIfExists:true),
+              r.mut_ccf_path ? file(r.mut_ccf_path, checkIfExists:true) : file("${projectDir}/assets/NO_MUT_CCF", checkIfExists:true))
     }
     overlay = file("${projectDir}/overlay", checkIfExists:true)
     PHYLOGIC_SAMPLE(rows, file(params.driver_genes, checkIfExists:true), file(params.cn_peaks, checkIfExists:true), overlay)

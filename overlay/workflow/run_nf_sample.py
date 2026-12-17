@@ -42,7 +42,7 @@ def run(args):
     if args.focal_gene_level:
         common.append('--focal_gene_level')
     reuse = {name: Path(getattr(args, 'reuse_'+name)).resolve() for name in ('cluster_ccf', 'mut_ccf')
-             if getattr(args, 'reuse_'+name) and Path(getattr(args, 'reuse_'+name)).name != 'NO_FILE'}
+             if getattr(args, 'reuse_'+name) and not Path(getattr(args, 'reuse_'+name)).name.startswith('NO_')}
     if reuse and set(reuse) != {'cluster_ccf', 'mut_ccf'}:
         raise ValueError('Reuse needs both --reuse_cluster_ccf and --reuse_mut_ccf')
     stages = [
