@@ -37,12 +37,14 @@ process COHORT_LEAGUE {
     path 'cohort'
     script:
     def empty = params.allow_empty_comparisons ? '--allow_empty_comparisons' : ''
+    def caps = (params.max_num_cnv_focal ? "--max_num_cnv_focal ${params.max_num_cnv_focal} " : '') +
+               (params.max_num_homdel ? "--max_num_homdel ${params.max_num_homdel}" : '')
     """
     cp -r /opt/phylogic ./phylogic_src
     cp -r '${overlay}'/. ./phylogic_src/
     python ./phylogic_src/workflow/run_nf_cohort.py \
       --expected ${params.expected_samples} --perms ${params.league_permutations} \
-      --seasons ${params.league_seasons} --jobs ${task.cpus} --seed ${params.seed} ${empty}
+      --seasons ${params.league_seasons} --jobs ${task.cpus} --seed ${params.seed} ${empty} ${caps}
     """
 }
 

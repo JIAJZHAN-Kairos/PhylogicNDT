@@ -43,7 +43,9 @@ def run(args):
                 '--final_sample_list',str(sample_list),'--n_perms',str(args.perms),
                 '--n_seasons',str(args.seasons),'--n_jobs',str(args.jobs),
                 '--perm_chunk_size','10','--percent_subset','0.8',
-                '--min_event_prevalence','0.05','--seed',str(args.seed)],
+                '--min_event_prevalence','0.05','--seed',str(args.seed)]
+                + [a for name in ('max_num_cnv_focal','max_num_homdel') if getattr(args,name) is not None
+                   for a in ('--'+name,str(getattr(args,name)))],
                 cwd=folder, stdout=log, stderr=subprocess.STDOUT, check=True)
     no_pairs = json.loads((out/'all.comparisons.audit.json').read_text())['samples_without_comparisons']
     (out/'cohort_validation.json').write_text(json.dumps(dict(completed_samples=len(ids),
@@ -56,6 +58,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ['expected','perms','seasons','jobs','seed']:
         parser.add_argument('--'+name, type=int, required=True)
+    for name in ['max_num_cnv_focal','max_num_homdel']:
+        parser.add_argument('--'+name, type=int, default=None, help='LeagueModel cap on displayed events (default: LeagueModel CLI default)')
     parser.add_argument('--allow_empty_comparisons', action='store_true',
                         help='keep specimens with <2 timeable events in the denominator without pairs; listed in cohort_validation.json')
     run(parser.parse_args())
