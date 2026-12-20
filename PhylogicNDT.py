@@ -626,6 +626,11 @@ def build_parser():
                              action='store',
                              default=5,
                              help='maximum number of homozygous deletion events')
+    leaguemodel.add_argument('--highlight_events',
+                             type=str,
+                             action='store',
+                             default=None,
+                             help="events whose axis labels are drawn in blue, 'event=Label;event2=Label 2' (a bare event keeps its default label)")
     leaguemodel.add_argument('--min_event_prevalence',
                              type=float,
                              action='store',

@@ -882,6 +882,14 @@ class League():
         """Pretty-print an event name for axis labels."""
         return ' '.join(event_name.split('_'))
 
+    # Events the caller marks (e.g. immune-escape events): ``event_display`` maps a raw event name to the label
+    # shown on the axis (None keeps the default label). Their axis labels are drawn in ``HIGHLIGHT_LABEL_COLOR``.
+    HIGHLIGHT_LABEL_COLOR = '#0057ff'
+    event_display = {}
+
+    def _display_label(self, event_name):
+        return (self.event_display or {}).get(event_name) or self._event_label(event_name)
+
     def plot_league_run(self, type='odds'):
         import pandas as pd
 
@@ -906,7 +914,7 @@ class League():
             return 0
 
         df = pd.DataFrame(records)
-        df['label'] = df['event'].map(self._event_label)
+        df['label'] = df['event'].map(self._display_label)
 
         # ── sort order (by median, then extremes) ─────────────────────
         agg = df.groupby('event')['value'].agg(['median', 'min', 'max'])
@@ -915,7 +923,7 @@ class League():
         else:
             agg = agg.sort_values(by=['median', 'min', 'max'], ascending=True)
         ordered_events = list(agg.index)
-        label_order = [self._event_label(e) for e in ordered_events]
+        label_order = [self._display_label(e) for e in ordered_events]
         reversed_ordered_events = list(reversed(ordered_events))
 
         n_events = len(ordered_events)
@@ -938,6 +946,12 @@ class League():
             ax=ax0,
         )
         ax0.tick_params(axis='y', pad=3, length=0, labelsize=5)
+        highlighted = {self._display_label(e) for e in ordered_events if e in (self.event_display or {})}
+        for tick in ax0.get_yticklabels():
+            if tick.get_text() in highlighted:
+                tick.set_color(self.HIGHLIGHT_LABEL_COLOR)
+        if highlighted:
+            fig.text(0.0, 0.0, 'Blue label: GIE event', color=self.HIGHLIGHT_LABEL_COLOR, fontsize=5, ha='left', va='bottom')
         ax0.set_title(
             '{},  N(cases) = {},  N(events) = {}'.format(
                 self.cohort, self.full_n_samps, n_events),

@@ -37,14 +37,17 @@ process COHORT_LEAGUE {
     path 'cohort'
     script:
     def empty = params.allow_empty_comparisons ? '--allow_empty_comparisons' : ''
-    def caps = (params.max_num_cnv_focal ? "--max_num_cnv_focal ${params.max_num_cnv_focal} " : '') +
-               (params.max_num_homdel ? "--max_num_homdel ${params.max_num_homdel}" : '')
+    // `!= null`, not truthiness: a cap of 0 (drop that event class) is a real value in Groovy
+    def caps = ['max_num_cnv_focal', 'max_num_homdel', 'max_num_cnv_arms', 'max_num_cnv_arm_gains', 'max_num_cnv_arm_losses']
+        .findAll { params[it] != null }.collect { "--${it} ${params[it]}" }.join(' ')
+    if (params.highlight_events && params.highlight_events.toString().contains("'")) error 'highlight_events must not contain a single quote'
+    def highlight = params.highlight_events ? "--highlight_events '${params.highlight_events}'" : ''
     """
     cp -r /opt/phylogic ./phylogic_src
     cp -r '${overlay}'/. ./phylogic_src/
     python ./phylogic_src/workflow/run_nf_cohort.py \
       --expected ${params.expected_samples} --perms ${params.league_permutations} \
-      --seasons ${params.league_seasons} --jobs ${task.cpus} --seed ${params.seed} ${empty} ${caps}
+      --seasons ${params.league_seasons} --jobs ${task.cpus} --seed ${params.seed} ${empty} ${caps} ${highlight}
     """
 }
 

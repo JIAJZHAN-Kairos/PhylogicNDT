@@ -35,3 +35,30 @@ image at run time (no new image needed).
   refuse such a cohort. `--allow_empty_comparisons` (pipeline param `allow_empty_comparisons`) keeps the specimen in the
   group denominator (`--final_sample_list`) without pairs and lists it in `cohort_validation.json`
   (`samples_without_comparisons`) and in each `*.audit.json`.
+
+## Dropping arm-level events and marking events in the League figure
+
+`COHORT_LEAGUE` forwards these LeagueModel options (Nextflow params, all default `null` = LeagueModel default):
+
+- `max_num_cnv_arms`, `max_num_cnv_arm_gains`, `max_num_cnv_arm_losses`: `0` removes arm-level gain/loss events from
+  the League itself (they are no longer in the final event list, so no pairs are formed with them). `WGD` is always kept.
+  A value of `0` is passed on; only `null` is omitted.
+- `max_num_cnv_focal`, `max_num_homdel`: caps on displayed gene-level events.
+- `highlight_events`: `'event=Label;event2=Label 2'`. These events' axis labels are drawn in blue (with a footnote) and
+  shown as `Label`; a bare `event` keeps its default label. Events absent from the final list are ignored.
+
+A named region can be any interval, e.g. an `HLA-I` row `chr6 29941259 31357188 DEL NA HLA-I` gives `loss_HLA-I`.
+With integer allele CN and a neutral baseline of 1/1, `loss` on a DEL row means an allele with CN 0 in the region (LOH or
+homozygous deletion), so such a row is an allele-loss/LOH proxy.
+
+### What the League can and cannot time (checked 2026-12-19 on the 42-gene run)
+
+Only events whose `pi_dist` is informative enter pairwise ordering (`eligible()`; everything else is recorded as the
+fully-unknown comparison `(0, 0, 1)`):
+
+- **Homozygous deletions carry no timing information at all.** No mutation can sit in a homozygously deleted segment, so
+  `homdel_*` gets a uniform `pi_dist` (`prior_only`, `homdel_no_local_evidence`). In the 42-gene run 0.00 of their
+  comparisons were informative, so their rank and log-odds in the figure are not a timing result.
+- Losses are timed only through the WGD rule (loss relative to WGD in WGD tumours); in non-WGD tumours they fall back to
+  uniform. Only 4-14 % of the comparisons of `loss_*` events were informative.
+- Gains with enough local clonal SNVs, SNVs (against WGD/gains) and WGD itself (73-79 % informative) carry the ordering.

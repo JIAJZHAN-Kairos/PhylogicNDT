@@ -126,6 +126,17 @@ def _run_permutations_parallel(league_model_run, args):
             pass
 
 
+def parse_event_labels(spec):
+    """'event=Label;event2=Label 2' -> {event: label}. A bare event keeps the default axis label."""
+    out = {}
+    for item in str(spec or '').split(';'):
+        item = item.strip()
+        if item:
+            event, _, label = item.partition('=')
+            out[event.strip()] = label.strip() or None
+    return out
+
+
 def run_league_model(args):
     if args.seed is not None:
         random.seed(args.seed)
@@ -183,6 +194,7 @@ def run_league_model(args):
         hotspot_fn=args.hotspot_fn,
         drop_silent_mutations=args.drop_silent_mutations
     )
+    league_model_run.event_display = parse_event_labels(getattr(args, 'highlight_events', None))
     output = open(args.cohort + '.all_events.tsv', 'w')
     output.write('indiv\tevent\n')
     for indiv in league_model_run.events_per_samp_full:
