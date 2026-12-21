@@ -86,8 +86,8 @@ class CohortCommand(unittest.TestCase):
         spec = importlib.util.spec_from_file_location('run_nf_cohort', ROOT / 'workflow/run_nf_cohort.py')
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        base = dict(expected=2, perms=1, seasons=1, jobs=1, seed=1, allow_empty_comparisons=False, highlight_events=None,
-                    **{name: None for name in mod.CAPS})
+        base = dict(expected=2, perms=1, seasons=1, jobs=1, seed=1, allow_empty_comparisons=False,
+                    **{name: None for name in mod.CAPS + mod.TEXTS})
         base.update(options)
         with tempfile.TemporaryDirectory() as tmp, mock.patch.object(mod, 'aggregate') as agg, \
                 mock.patch.object(mod.subprocess, 'run') as run:

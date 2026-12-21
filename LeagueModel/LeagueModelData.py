@@ -261,7 +261,7 @@ class League():
             self, query_res_df, cohort=None, final_event_list=None, keep_only_samples_w_event=None,
             remove_samps_w_event=None, keep_samps=None, remove_samps=None, num_games_against_each_opponent=2, final_samples=None,
             max_num_snvs=20, max_num_cnv_focal=20, max_num_homdel=5, max_num_cnv_arm_losses=15, max_num_cnv_arm_gains=15, max_num_cnv_arms=30, min_event_prevalence=0.05,
-            mutation_event_resolution='gene', hotspot_fn=None, drop_silent_mutations=None
+            mutation_event_resolution='gene', hotspot_fn=None, drop_silent_mutations=None, event_groups=None
     ):
 
         self.query_res_df = _normalize_comp_columns(query_res_df)
@@ -275,6 +275,9 @@ class League():
         self.hotspot_fn = hotspot_fn
         self._hotspot_single_residue, self._hotspot_indel_ranges = _load_hotspot_index(hotspot_fn) if self.mutation_event_resolution != 'gene' else (set(), {})
         self.event_label_map = {}
+        # gene -> group label: point-mutation events of those genes are pooled into one event (e.g. every
+        # immune-evasion gene into 'GIE-SNV'); a sample with several hits keeps the earliest one.
+        self.event_groups = dict(event_groups or {})
         logging.info('loading df')
         self.load_df()
         logging.info('subsetting to earliest mut')
@@ -467,11 +470,14 @@ class League():
                 event_type = 'WGD'
             else:
                 event_type = 'snv'
+            source_gene = harmonized_event
+            if event_type == 'snv':
+                harmonized_event = self.event_groups.get(harmonized_event, harmonized_event)
             info = {
                 'raw_event': raw_event,
                 'harmonized_event': harmonized_event,
                 'family_label': harmonized_event,
-                'gene': harmonized_event,
+                'gene': source_gene,
                 'event_type': event_type,
                 'resolution_mode': self.mutation_event_resolution,
                 'contains_hotspot': False,
@@ -491,11 +497,14 @@ class League():
                 event_type = 'WGD'
             else:
                 event_type = 'snv'
+            source_gene = harmonized_event
+            if event_type == 'snv':
+                harmonized_event = self.event_groups.get(harmonized_event, harmonized_event)
             info = {
                 'raw_event': raw_event,
                 'harmonized_event': harmonized_event,
                 'family_label': harmonized_event,
-                'gene': harmonized_event,
+                'gene': source_gene,
                 'event_type': event_type,
                 'resolution_mode': self.mutation_event_resolution,
                 'contains_hotspot': False,
@@ -886,6 +895,7 @@ class League():
     # shown on the axis (None keeps the default label). Their axis labels are drawn in ``HIGHLIGHT_LABEL_COLOR``.
     HIGHLIGHT_LABEL_COLOR = '#0057ff'
     event_display = {}
+    figure_note = None   # short grey note at the bottom right of the figures
 
     def _display_label(self, event_name):
         return (self.event_display or {}).get(event_name) or self._event_label(event_name)
@@ -952,6 +962,8 @@ class League():
                 tick.set_color(self.HIGHLIGHT_LABEL_COLOR)
         if highlighted:
             fig.text(0.0, 0.0, 'Blue label: GIE event', color=self.HIGHLIGHT_LABEL_COLOR, fontsize=5, ha='left', va='bottom')
+        if self.figure_note:
+            fig.text(1.0, 0.0, self.figure_note, color='#555555', fontsize=5, ha='right', va='bottom')
         ax0.set_title(
             '{},  N(cases) = {},  N(events) = {}'.format(
                 self.cohort, self.full_n_samps, n_events),

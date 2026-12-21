@@ -40,14 +40,16 @@ process COHORT_LEAGUE {
     // `!= null`, not truthiness: a cap of 0 (drop that event class) is a real value in Groovy
     def caps = ['max_num_cnv_focal', 'max_num_homdel', 'max_num_cnv_arms', 'max_num_cnv_arm_gains', 'max_num_cnv_arm_losses']
         .findAll { params[it] != null }.collect { "--${it} ${params[it]}" }.join(' ')
-    if (params.highlight_events && params.highlight_events.toString().contains("'")) error 'highlight_events must not contain a single quote'
-    def highlight = params.highlight_events ? "--highlight_events '${params.highlight_events}'" : ''
+    def texts = ['highlight_events', 'event_groups', 'figure_note'].findAll { params[it] }.collect {
+        if (params[it].toString().contains("'")) error "${it} must not contain a single quote"
+        "--${it} '${params[it]}'"
+    }.join(' ')
     """
     cp -r /opt/phylogic ./phylogic_src
     cp -r '${overlay}'/. ./phylogic_src/
     python ./phylogic_src/workflow/run_nf_cohort.py \
       --expected ${params.expected_samples} --perms ${params.league_permutations} \
-      --seasons ${params.league_seasons} --jobs ${task.cpus} --seed ${params.seed} ${empty} ${caps} ${highlight}
+      --seasons ${params.league_seasons} --jobs ${task.cpus} --seed ${params.seed} ${empty} ${caps} ${texts}
     """
 }
 

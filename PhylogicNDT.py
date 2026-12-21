@@ -631,6 +631,17 @@ def build_parser():
                              action='store',
                              default=None,
                              help="events whose axis labels are drawn in blue, 'event=Label;event2=Label 2' (a bare event keeps its default label)")
+    leaguemodel.add_argument('--event_groups',
+                             type=str,
+                             action='store',
+                             default=None,
+                             help="pool point-mutation events of several genes into one event, 'LABEL=GENE1,GENE2;LABEL2=GENE3' "
+                                  "(label without '_', ':' or spaces; a sample with several hits keeps the earliest)")
+    leaguemodel.add_argument('--figure_note',
+                             type=str,
+                             action='store',
+                             default=None,
+                             help='short grey note printed at the bottom right of the positions and log-odds figures')
     leaguemodel.add_argument('--min_event_prevalence',
                              type=float,
                              action='store',

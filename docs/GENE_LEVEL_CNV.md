@@ -62,3 +62,20 @@ fully-unknown comparison `(0, 0, 1)`):
 - Losses are timed only through the WGD rule (loss relative to WGD in WGD tumours); in non-WGD tumours they fall back to
   uniform. Only 4-14 % of the comparisons of `loss_*` events were informative.
 - Gains with enough local clonal SNVs, SNVs (against WGD/gains) and WGD itself (73-79 % informative) carry the ordering.
+
+## Custom-coordinate homozygous deletions and pooled point-mutation events
+
+- **`HOMDEL` rows** (only with `--focal_gene_level`): a BED row of type `HOMDEL`, e.g. the type I interferon cluster
+  `chr9 21077103 21482313 HOMDEL NA IFN-I` (IFNB1 start to IFNE end, GENCODE v38 hg38), yields **only** `homdel_IFN-I`:
+  a sample is a carrier when the length-weighted modal CN of both alleles over the row (padded by 100 kb, as every
+  focal row) is 0. No `loss_*`/`gain_*` event comes from such a row. A `DEL` row would also yield `loss_*` (an allele at
+  CN 0 = LOH or homdel). Because the call is a majority-of-the-window rule, a deletion that covers only part of the
+  region can still be called; check the call against the per-gene homdel evidence before interpreting the extent.
+- `event_groups` (LeagueModel `--event_groups 'LABEL=GENE1,GENE2;LABEL2=GENE3'`, pipeline param `event_groups`):
+  point-mutation events of the listed genes are pooled into one League event `LABEL` (label without `_`, `:` or
+  spaces). A sample that carries several hits keeps the earliest one (the League's existing multi-hit rule); the
+  per-gene identity stays in `*.event_label_map.tsv`. Copy-number events are never pooled. The genes must also be in
+  the driver list passed to Timing (`driver_genes`), otherwise their mutations never become events.
+  Use it for sets whose members are each below `--min_event_prevalence` (e.g. all immune-evasion genes).
+- `figure_note`: short grey text at the bottom right of the positions/log-odds figures (e.g. to flag events that are
+  shown for presence only).

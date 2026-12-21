@@ -581,6 +581,8 @@ class Patient:
             split_across_centromere: if True, split windows crossing the centromere into p and q parts; otherwise skip.
             gene_level: if True every row is one named driver gene. Rows are never merged, the BED name column
                 becomes the event label (event_name 'gain_<gene>'), and a row without a name is an error.
+                A row of type HOMDEL (gene_level only) yields just the 'homdel_<name>' event: both alleles at CN 0
+                over the row's own coordinates (length-weighted mode), no loss event.
         """
 
         # --- helpers ---
@@ -726,9 +728,11 @@ class Patient:
                 for r in regs:
                     if not r.get('name'):
                         raise ValueError('--focal_gene_level requires a name (column 6) on every row: %s' % (r,))
-                    if r.get('type') not in ('AMP', 'DEL'):
-                        raise ValueError('--focal_gene_level requires type AMP or DEL on every row: %s' % (r,))
+                    if r.get('type') not in ('AMP', 'DEL', 'HOMDEL'):
+                        raise ValueError('--focal_gene_level requires type AMP, DEL or HOMDEL on every row: %s' % (r,))
             else:
+                if any(str(r.get('type') or '').upper() == 'HOMDEL' for r in regs):
+                    raise ValueError('type HOMDEL is only defined with --focal_gene_level')
                 regs = _merge_by_type(regs)
 
             arm_len = {'p': centromere, 'q': csize - centromere}
@@ -779,7 +783,7 @@ class Patient:
                     homdel_carriers = {i for i in range(n_samp) if cn_a1[i] == 0 and cn_a2[i] == 0 and all(v > 0 for v in region_bases[i])}
                     is_homdel = len(homdel_carriers) > 0
 
-                    if is_homdel and R.get('type') in ('DEL', 'DELETION', None):
+                    if is_homdel and R.get('type') in ('DEL', 'DELETION', 'HOMDEL', None):
                         # Per-sample CN: 0 for carriers, 1 (neutral) for non-carriers.
                         # Carriers contribute their homdel CCF; non-carriers get 0.
                         homdel_cns = tuple(0 if i in homdel_carriers else 1 for i in range(n_samp))
@@ -797,6 +801,11 @@ class Patient:
                         # Note: do NOT `continue` here — also let the per-allele
                         # loss/gain emission below run for non-carrier samples.
                         # The Focal_homdel and Focal_loss events are independent.
+
+                    if R.get('type') == 'HOMDEL':
+                        # A HOMDEL row is a custom-coordinate homozygous deletion (e.g. a gene cluster):
+                        # it defines only the homdel event, never a loss/LOH event of its own.
+                        continue
 
                     # emit an event for each allele with any non-neutral evidence
                     for allele_key, (cn_vec, hat, hi, lo) in results.items():

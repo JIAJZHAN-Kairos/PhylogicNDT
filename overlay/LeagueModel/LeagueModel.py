@@ -137,6 +137,26 @@ def parse_event_labels(spec):
     return out
 
 
+def parse_event_groups(spec):
+    """'LABEL=GENE1,GENE2;LABEL2=GENE3' -> {GENE1: LABEL, GENE2: LABEL, GENE3: LABEL2}."""
+    out = {}
+    for item in str(spec or '').split(';'):
+        item = item.strip()
+        if not item:
+            continue
+        label, sep, genes = item.partition('=')
+        label = label.strip()
+        if not sep or not label or any(ch in label for ch in '_: \t'):
+            raise ValueError("--event_groups needs LABEL=GENE,GENE with a label free of '_', ':' and spaces: %r" % item)
+        for gene in genes.split(','):
+            gene = gene.strip()
+            if gene:
+                if out.get(gene, label) != label:
+                    raise ValueError('gene %s is in two event groups' % gene)
+                out[gene] = label
+    return out
+
+
 def run_league_model(args):
     if args.seed is not None:
         random.seed(args.seed)
@@ -192,9 +212,11 @@ def run_league_model(args):
         min_event_prevalence=args.min_event_prevalence,
         mutation_event_resolution=args.mutation_event_resolution,
         hotspot_fn=args.hotspot_fn,
-        drop_silent_mutations=args.drop_silent_mutations
+        drop_silent_mutations=args.drop_silent_mutations,
+        event_groups=parse_event_groups(getattr(args, 'event_groups', None))
     )
     league_model_run.event_display = parse_event_labels(getattr(args, 'highlight_events', None))
+    league_model_run.figure_note = getattr(args, 'figure_note', None)
     output = open(args.cohort + '.all_events.tsv', 'w')
     output.write('indiv\tevent\n')
     for indiv in league_model_run.events_per_samp_full:
