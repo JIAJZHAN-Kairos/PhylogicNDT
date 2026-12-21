@@ -157,6 +157,11 @@ def parse_event_groups(spec):
     return out
 
 
+def parse_gene_list(spec):
+    """'GENE1,GENE2' -> {'GENE1', 'GENE2'} (commas or semicolons, blanks ignored)."""
+    return {g.strip() for g in str(spec or '').replace(';', ',').split(',') if g.strip()}
+
+
 def run_league_model(args):
     if args.seed is not None:
         random.seed(args.seed)
@@ -213,7 +218,8 @@ def run_league_model(args):
         mutation_event_resolution=args.mutation_event_resolution,
         hotspot_fn=args.hotspot_fn,
         drop_silent_mutations=args.drop_silent_mutations,
-        event_groups=parse_event_groups(getattr(args, 'event_groups', None))
+        event_groups=parse_event_groups(getattr(args, 'event_groups', None)),
+        exclude_genes=parse_gene_list(getattr(args, 'exclude_snv_genes', None))
     )
     league_model_run.event_display = parse_event_labels(getattr(args, 'highlight_events', None))
     league_model_run.figure_note = getattr(args, 'figure_note', None)

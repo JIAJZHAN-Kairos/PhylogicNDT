@@ -40,7 +40,7 @@ process COHORT_LEAGUE {
     // `!= null`, not truthiness: a cap of 0 (drop that event class) is a real value in Groovy
     def caps = ['max_num_cnv_focal', 'max_num_homdel', 'max_num_cnv_arms', 'max_num_cnv_arm_gains', 'max_num_cnv_arm_losses']
         .findAll { params[it] != null }.collect { "--${it} ${params[it]}" }.join(' ')
-    def texts = ['highlight_events', 'event_groups', 'figure_note'].findAll { params[it] }.collect {
+    def texts = ['highlight_events', 'event_groups', 'exclude_snv_genes', 'figure_note'].findAll { params[it] }.collect {
         if (params[it].toString().contains("'")) error "${it} must not contain a single quote"
         "--${it} '${params[it]}'"
     }.join(' ')

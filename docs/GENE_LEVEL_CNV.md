@@ -79,3 +79,5 @@ fully-unknown comparison `(0, 0, 1)`):
   Use it for sets whose members are each below `--min_event_prevalence` (e.g. all immune-evasion genes).
 - `figure_note`: short grey text at the bottom right of the positions/log-odds figures (e.g. to flag events that are
   shown for presence only).
+
+`--exclude_snv_genes GENE1,GENE2` (League, also a Nextflow parameter `exclude_snv_genes`) drops every point-mutation event of the listed genes before the event list is built, e.g. a recurrent mapping artifact such as the HLA-A p.Leu180Ter calls in a hyperpolymorphic locus. It only touches point-mutation events (copy-number events, WGD and arm events are never excluded), and an excluded gene is also left out of an `--event_groups` pool. Without it such a gene shows up as its own event as soon as it reaches the prevalence floor.

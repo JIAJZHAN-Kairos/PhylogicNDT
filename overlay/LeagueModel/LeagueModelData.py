@@ -261,7 +261,7 @@ class League():
             self, query_res_df, cohort=None, final_event_list=None, keep_only_samples_w_event=None,
             remove_samps_w_event=None, keep_samps=None, remove_samps=None, num_games_against_each_opponent=2, final_samples=None,
             max_num_snvs=20, max_num_cnv_focal=20, max_num_homdel=5, max_num_cnv_arm_losses=15, max_num_cnv_arm_gains=15, max_num_cnv_arms=30, min_event_prevalence=0.05,
-            mutation_event_resolution='gene', hotspot_fn=None, drop_silent_mutations=None, event_groups=None
+            mutation_event_resolution='gene', hotspot_fn=None, drop_silent_mutations=None, event_groups=None, exclude_genes=None
     ):
 
         self.query_res_df = _normalize_comp_columns(query_res_df)
@@ -278,6 +278,8 @@ class League():
         # gene -> group label: point-mutation events of those genes are pooled into one event (e.g. every
         # immune-evasion gene into 'GIE-SNV'); a sample with several hits keeps the earliest one.
         self.event_groups = dict(event_groups or {})
+        # genes whose point-mutation events are left out completely (e.g. a recurrent mapping artifact)
+        self.exclude_genes = set(exclude_genes or ())
         logging.info('loading df')
         self.load_df()
         logging.info('subsetting to earliest mut')
@@ -430,6 +432,13 @@ class League():
         return False
 
     def _harmonize_event(self, event, event_class=None):
+        info = self._harmonize_event_unfiltered(event, event_class=event_class)
+        exclude = getattr(self, 'exclude_genes', None)
+        if exclude and info.get('event_type') == 'snv' and info.get('gene') in exclude:
+            info['keep'] = False
+        return info
+
+    def _harmonize_event_unfiltered(self, event, event_class=None):
         raw_event = str(event)
 
         # ── If an explicit class annotation was supplied (from the

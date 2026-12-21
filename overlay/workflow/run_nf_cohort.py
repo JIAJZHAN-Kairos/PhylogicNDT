@@ -8,7 +8,7 @@ import sys
 
 from prepare_comparisons import aggregate
 
-TEXTS = ('highlight_events', 'event_groups', 'figure_note')   # free-text LeagueModel options, passed only when set
+TEXTS = ('highlight_events', 'event_groups', 'exclude_snv_genes', 'figure_note')   # free-text LeagueModel options, passed only when set
 CAPS = ('max_num_cnv_focal', 'max_num_homdel', 'max_num_cnv_arms', 'max_num_cnv_arm_gains', 'max_num_cnv_arm_losses')
 
 
@@ -66,6 +66,7 @@ if __name__ == '__main__':
         parser.add_argument('--'+name, type=int, default=None, help='LeagueModel cap on displayed events; 0 removes that class (default: LeagueModel CLI default)')
     parser.add_argument('--highlight_events', default=None, help="LeagueModel axis labels drawn in blue: 'event=Label;event2=Label 2'")
     parser.add_argument('--event_groups', default=None, help="LeagueModel: pool the point mutations of several genes, 'LABEL=GENE1,GENE2;LABEL2=GENE3'")
+    parser.add_argument('--exclude_snv_genes', default=None, help="LeagueModel: comma-separated genes whose point-mutation events are dropped")
     parser.add_argument('--figure_note', default=None, help='LeagueModel: short grey note at the bottom right of the figures')
     parser.add_argument('--allow_empty_comparisons', action='store_true',
                         help='keep specimens with <2 timeable events in the denominator without pairs; listed in cohort_validation.json')

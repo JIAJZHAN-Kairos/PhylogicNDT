@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / 'workflow'))
 from data import Patient as patient_module
 from data.Patient import Patient
 from LeagueModel.LeagueModelData import League
-from LeagueModel.LeagueModel import parse_event_groups
+from LeagueModel.LeagueModel import parse_event_groups, parse_gene_list
 
 IFN = (21077103, 21482313)
 
@@ -123,6 +123,31 @@ class EventGroups(unittest.TestCase):
         self.assertIn('B2M', lg.mut_type)
         self.assertNotIn('GIE-SNV', lg.mut_type)
 
+    def test_excluded_genes_are_dropped_everywhere(self):
+        lg = self.league(exclude_genes={'B2M'})
+        self.assertNotIn('B2M', lg.mut_type)
+        self.assertIn('JAK1', lg.mut_type)
+        self.assertIn('KRAS', lg.mut_type)
+        self.assertFalse(lg.event_label_map['B2M_p.R25*']['keep'])
+        self.assertEqual(lg.event_prev['JAK1'], 2)
+        # an excluded gene is also left out of a pooled group
+        pooled = self.league(event_groups={'B2M': 'GIE-SNV', 'JAK1': 'GIE-SNV'}, exclude_genes={'B2M'})
+        self.assertEqual(pooled.event_prev['GIE-SNV'], 2)
+        self.assertEqual({s for s, ev in pooled.events_per_samp.items() if 'GIE-SNV' in ev}, {'s2', 's3'})
+
+    def test_exclusion_never_touches_copy_number_events(self):
+        lg = League.__new__(League)
+        lg.event_groups = {}
+        lg.exclude_genes = {'gain_MYC', 'WGD'}
+        lg.mutation_event_resolution = 'gene'
+        lg.event_label_map = {}
+        self.assertTrue(lg._harmonize_event('gain_MYC')['keep'])
+        self.assertTrue(lg._harmonize_event('WGD')['keep'])
+
+    def test_parse_gene_list(self):
+        self.assertEqual(parse_gene_list('HLA-A, B2M;JAK1,'), {'HLA-A', 'B2M', 'JAK1'})
+        self.assertEqual(parse_gene_list(None), set())
+
     def test_copy_number_events_are_never_pooled(self):
         lg = League.__new__(League)
         lg.event_groups = {'gain_MYC': 'GIE-SNV', 'MYC': 'GIE-SNV'}
@@ -175,16 +200,16 @@ class CohortCommand(unittest.TestCase):
 
     def test_text_options_reach_both_league_commands(self):
         cmds = self.commands(highlight_events='loss_HLA-I=HLA-I LOH', event_groups='GIE-SNV=B2M,JAK1',
-                             figure_note='homdel: presence only')
+                             exclude_snv_genes='HLA-A', figure_note='homdel: presence only')
         self.assertEqual(len(cmds), 2)
         for cmd in cmds:
             for flag, value in (('--highlight_events', 'loss_HLA-I=HLA-I LOH'), ('--event_groups', 'GIE-SNV=B2M,JAK1'),
-                                ('--figure_note', 'homdel: presence only')):
+                                ('--exclude_snv_genes', 'HLA-A'), ('--figure_note', 'homdel: presence only')):
                 self.assertEqual(cmd[cmd.index(flag) + 1], value)
 
     def test_unset_text_options_are_not_passed(self):
         for cmd in self.commands():
-            for flag in ('--highlight_events', '--event_groups', '--figure_note'):
+            for flag in ('--highlight_events', '--event_groups', '--exclude_snv_genes', '--figure_note'):
                 self.assertNotIn(flag, cmd)
 
 

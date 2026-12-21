@@ -637,6 +637,11 @@ def build_parser():
                              default=None,
                              help="pool point-mutation events of several genes into one event, 'LABEL=GENE1,GENE2;LABEL2=GENE3' "
                                   "(label without '_', ':' or spaces; a sample with several hits keeps the earliest)")
+    leaguemodel.add_argument('--exclude_snv_genes',
+                             type=str,
+                             action='store',
+                             default=None,
+                             help="comma-separated genes whose point-mutation events are dropped from the League (e.g. 'HLA-A' for a recurrent mapping artifact)")
     leaguemodel.add_argument('--figure_note',
                              type=str,
                              action='store',
